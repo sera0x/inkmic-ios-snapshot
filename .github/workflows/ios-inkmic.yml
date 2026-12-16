@@ -1,0 +1,172 @@
+# Inkmic iOS — unsigned IPA + simulator screenshots.
+#
+# Staging copy: ~/workspace/inkstack-sources/ios-inkmic.yml
+# Destination in repo: .github/workflows/ios-inkmic.yml
+#
+# Assumed repo layout (contents of ~/workspace/inkmic-ios/ copied to ios/):
+#   ios/project.yml                 XcodeGen spec (name: Inkmic)
+#   ios/Inkmic/                     app sources  -> Inkmic.app
+#   ios/InkmicUITests/              UI tests     -> InkmicUITests target
+#   ios/ci/extract_screenshots.py   staged at inkstack-sources/ci/
+#
+# Verified from ios/project.yml: scheme "Inkmic", PRODUCT_NAME "Inkmic"
+# (so Payload/Inkmic.app), bundle id com.excel.inkmic, iOS 16.0,
+# archive config Release, test config Debug.
+#
+# Pattern follows THEMIS ios-native.yml (lane 1 report): macos-15,
+# setup-xcode latest-stable, brew xcodegen, unsigned archive, IPA artifact
+# uploaded BEFORE a continue-on-error simulator UI-test pass so flaky
+# simulator tests can never block the IPA. No signing, no release step:
+# the IPA is signed on-device by the user (siboot/SideStore).
+
+name: iOS Inkmic
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-inkmic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    name: Build unsigned IPA + screenshots
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Xcode (latest stable)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+          python3 --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodegen --version
+          xcodegen generate --spec project.yml
+          test -d Inkmic.xcodeproj
+          xcodebuild -project Inkmic.xcodeproj -list
+
+      - name: Archive (no code signing)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/Inkmic.xcodeproj \
+            -scheme Inkmic \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -archivePath "$RUNNER_TEMP/Inkmic.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            archive
+
+      - name: Package unsigned IPA
+        id: package
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Inkmic.xcarchive/Products/Applications/Inkmic.app"
+          test -d "$app"
+          if [ -e "$app/embedded.mobileprovision" ]; then
+            echo "::error::embedded.mobileprovision present in an unsigned build"
+            exit 1
+          fi
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$app/Info.plist")
+          bundle_id=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
+          rm -rf "$RUNNER_TEMP/ipa"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/out"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/out/Inkmic-unsigned.ipa" Payload)
+          # Verify the IPA really contains the app bundle.
+          unzip -l "$GITHUB_WORKSPACE/out/Inkmic-unsigned.ipa" | grep -q "Payload/Inkmic.app/Info.plist"
+          ipa="$GITHUB_WORKSPACE/out/Inkmic-unsigned.ipa"
+          sha256=$(shasum -a 256 "$ipa" | awk '{print $1}')
+          size_bytes=$(stat -f%z "$ipa")
+          size_human=$(du -h "$ipa" | awk '{print $1}')
+          echo "Inkmic-unsigned.ipa  version=$version ($build)  bundle=$bundle_id"
+          echo "size=$size_bytes bytes ($size_human)  sha256=$sha256"
+          {
+            echo "## Inkmic unsigned IPA"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| File | \`Inkmic-unsigned.ipa\` |"
+            echo "| Version | $version ($build) |"
+            echo "| Bundle ID | \`$bundle_id\` |"
+            echo "| Size | $size_bytes bytes ($size_human) |"
+            echo "| SHA-256 | \`$sha256\` |"
+            echo "| Signing | none (sign with your own Apple ID via siboot/SideStore) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$size_bytes" >> "$GITHUB_OUTPUT"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: inkmic-ipa
+          path: out/Inkmic-unsigned.ipa
+          if-no-files-found: error
+
+      # ---- Simulator UI tests AFTER the IPA upload (THEMIS pattern). ----
+      # continue-on-error: a flaky simulator or unreachable server must
+      # never fail the job or lose the IPA above. Screenshots are the
+      # evidence; the log + xcresult show what actually happened.
+      - name: Simulator UI tests (iPhone 16, latest OS)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          rm -rf "$RUNNER_TEMP/TestResults.xcresult"
+          xcodebuild test \
+            -project ios/Inkmic.xcodeproj \
+            -scheme Inkmic \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -only-testing:InkmicUITests \
+            -derivedDataPath "$RUNNER_TEMP/dd-sim" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
+            2>&1 | tee "$GITHUB_WORKSPACE/xcresult.log"
+
+      - name: Extract screenshots from xcresult
+        if: always()
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p screenshots
+          python3 ios/ci/extract_screenshots.py \
+            "$RUNNER_TEMP/TestResults.xcresult" screenshots
+          ls -la screenshots
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inkmic-screenshots
+          path: screenshots/**
+          if-no-files-found: warn
+
+      - name: Upload xcresult log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inkmic-xcresult-log
+          path: xcresult.log
+          if-no-files-found: warn

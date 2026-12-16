@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="22155" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="inkmic-launch-vc">
+    <device id="retina6_12" orientation="portrait" appearance="dark"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22131"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="inkmic-launch-scene">
+            <objects>
+                <viewController id="inkmic-launch-vc" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="inkmic-launch-view">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <!-- Drop only: no wordmark text, no progress bar.
+                                 LaunchLogo is the real logo (derived from
+                                 inkmic-logo.jpg, transparent tight crop
+                                 282x413, light/dark variants) at 110x161pt
+                                 dead-centre = the splash drop at its
+                                 resting place, so the native splash
+                                 animation on the first app frame reads
+                                 as continuous with this launch image. -->
+                            <imageView opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleAspectFit" image="LaunchLogo" translatesAutoresizingMaskIntoConstraints="NO" id="inkmic-launch-logo">
+                                <rect key="frame" x="141.5" y="345.5" width="110" height="161"/>
+                            </imageView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="inkmic-launch-safe-area"/>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <constraints>
+                            <constraint firstItem="inkmic-launch-logo" firstAttribute="centerX" secondItem="inkmic-launch-view" secondAttribute="centerX" id="inkmic-c1"/>
+                            <constraint firstItem="inkmic-launch-logo" firstAttribute="centerY" secondItem="inkmic-launch-view" secondAttribute="centerY" id="inkmic-c2"/>
+                            <constraint firstItem="inkmic-launch-logo" firstAttribute="width" constant="110" id="inkmic-c3"/>
+                            <constraint firstItem="inkmic-launch-logo" firstAttribute="height" constant="161" id="inkmic-c4"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="inkmic-first-responder" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="LaunchLogo" width="110" height="161"/>
+    </resources>
+</document>

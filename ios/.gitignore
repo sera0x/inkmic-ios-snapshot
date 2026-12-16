@@ -1,0 +1,9 @@
+# Xcode / XcodeGen build artifacts
+Inkmic.xcodeproj/
+DerivedData/
+*.xcarchive
+*.ipa
+*.xcresult
+xcuserdata/
+*.xcuserstate
+.DS_Store
