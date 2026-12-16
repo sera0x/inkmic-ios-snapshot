@@ -44,8 +44,9 @@ struct ContentView: View {
                 .transition(.opacity)
             }
 
-            // No floating gear: settings lives in the web tab pill only
-            // (Excel, 2026-12-16 — duplicate tiny button removed).
+            // No floating gear (Excel, 2026-12-16): settings lives in
+            // the web tab pill only. Shell settings sheet remains
+            // reachable via launch arg / iOS Settings bundle.
 
             // Native splash: runs on the first frame, before/independent
             // of the web load, then removes itself (~0.95s). The web

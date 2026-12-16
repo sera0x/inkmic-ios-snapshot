@@ -65,6 +65,17 @@ final class InkmicUITests: XCTestCase {
         _ = webView.waitForExistence(timeout: timeout)
         while Date() < deadline {
             if offlineRetry.exists { return false }
+            // First-launch onboarding sheet covers every screen; Skip it
+            // so screenshots show the real page (build 3 run: overlay on
+            // 10/12 shots while tests passed behind it).
+            if app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS[c] %@", "Are you an otaku"))
+                .firstMatch.exists,
+               let skip = webElement(containing: ["Skip"]) {
+                skip.tap()
+                Thread.sleep(forTimeInterval: 1)
+                continue
+            }
             if hasRealWebContent { return true }
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -218,9 +229,9 @@ final class InkmicUITests: XCTestCase {
         assertShellAlive("reader")
         XCTAssertTrue(loaded, "reader: page never rendered real content")
         XCTAssertFalse(offlineRetry.exists, "reader: offline screen shown")
-        // No floating gear anywhere: settings is in the web tab pill.
+        // Shell hides its settings gear in the reader.
         XCTAssertFalse(app.buttons["inkmic.settingsButton"].exists,
-                       "reader: floating gear should not exist")
+                       "reader: floating shell gear must not exist")
         app.swipeUp()
         settle(3)
         attachScreenshot(named: "04-reader-scrolled")
@@ -256,12 +267,13 @@ final class InkmicUITests: XCTestCase {
         }
     }
 
-    func testNoFloatingSettingsButton() throws {
+    func testNoFloatingGearOnHome() throws {
         launch()
         _ = waitForContent()
+        settle(2)
         XCTAssertFalse(app.buttons["inkmic.settingsButton"].exists,
-                       "floating gear must not exist; settings is in the tab pill")
-        attachScreenshot(named: "07-no-floating-gear")
+                       "home: floating shell gear must not exist (settings is in the web tab pill)")
+        attachScreenshot(named: "07-home-no-gear")
     }
 
     func testWebSettingsTheme() throws {
