@@ -41,7 +41,7 @@ struct SplashView: View {
                 stage(t: t)
             }
             .opacity(overlayOpacity(t: t))
-            .onChange(of: t) { _, newT in
+            .onChange(of: t) { newT in
                 if newT >= totalDuration { finish() }
             }
         }
