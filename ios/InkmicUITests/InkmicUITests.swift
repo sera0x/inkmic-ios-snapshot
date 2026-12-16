@@ -65,6 +65,17 @@ final class InkmicUITests: XCTestCase {
         _ = webView.waitForExistence(timeout: timeout)
         while Date() < deadline {
             if offlineRetry.exists { return false }
+            // First-launch onboarding sheet covers every screen; Skip it
+            // so screenshots show the real page (build 3 run: overlay on
+            // 10/12 shots while tests passed behind it).
+            if app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS[c] %@", "Are you an otaku"))
+                .firstMatch.exists,
+               let skip = webElement(containing: ["Skip"]) {
+                skip.tap()
+                Thread.sleep(forTimeInterval: 1)
+                continue
+            }
             if hasRealWebContent { return true }
             Thread.sleep(forTimeInterval: 0.5)
         }
