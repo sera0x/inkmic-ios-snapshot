@@ -44,33 +44,8 @@ struct ContentView: View {
                 .transition(.opacity)
             }
 
-            // Minimal shell chrome: one small settings button, hidden in the
-            // reader so it never covers a page. Everything else is the web UI.
-            if !model.isReaderRoute && !model.showOffline {
-                VStack {
-                    Spacer()
-                    HStack {
-                        Spacer()
-                        Button {
-                            model.showSettings = true
-                        } label: {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(model.pageIsDark == true ? .white : .black)
-                                .frame(width: 36, height: 36)
-                                .background(
-                                    (model.pageIsDark == true ? Color.black : Color.white)
-                                        .opacity(0.55)
-                                )
-                                .clipShape(Circle())
-                        }
-                        .accessibilityIdentifier("inkmic.settingsButton")
-                        .accessibilityLabel("Inkmic settings")
-                        .padding(.trailing, 14)
-                        .padding(.bottom, 84) // above the web tab bar, not on Search
-                    }
-                }
-            }
+            // No floating gear: settings lives in the web tab pill only
+            // (Excel, 2026-12-16 — duplicate tiny button removed).
 
             // Native splash: runs on the first frame, before/independent
             // of the web load, then removes itself (~0.95s). The web

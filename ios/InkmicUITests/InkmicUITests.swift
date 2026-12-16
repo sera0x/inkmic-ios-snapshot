@@ -65,17 +65,6 @@ final class InkmicUITests: XCTestCase {
         _ = webView.waitForExistence(timeout: timeout)
         while Date() < deadline {
             if offlineRetry.exists { return false }
-            // First-launch onboarding sheet covers every screen; Skip it
-            // so screenshots show the real page (build 3 run: overlay on
-            // 10/12 shots while tests passed behind it).
-            if app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS[c] %@", "Are you an otaku"))
-                .firstMatch.exists,
-               let skip = webElement(containing: ["Skip"]) {
-                skip.tap()
-                Thread.sleep(forTimeInterval: 1)
-                continue
-            }
             if hasRealWebContent { return true }
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -229,9 +218,9 @@ final class InkmicUITests: XCTestCase {
         assertShellAlive("reader")
         XCTAssertTrue(loaded, "reader: page never rendered real content")
         XCTAssertFalse(offlineRetry.exists, "reader: offline screen shown")
-        // Shell hides its settings gear in the reader.
+        // No floating gear anywhere: settings is in the web tab pill.
         XCTAssertFalse(app.buttons["inkmic.settingsButton"].exists,
-                       "reader: settings gear should be hidden")
+                       "reader: floating gear should not exist")
         app.swipeUp()
         settle(3)
         attachScreenshot(named: "04-reader-scrolled")
@@ -267,22 +256,12 @@ final class InkmicUITests: XCTestCase {
         }
     }
 
-    func testSettingsButtonOpensSheet() throws {
+    func testNoFloatingSettingsButton() throws {
         launch()
         _ = waitForContent()
-        let gear = app.buttons["inkmic.settingsButton"]
-        if gear.waitForExistence(timeout: 10) && gear.isHittable {
-            gear.tap()
-            XCTAssertTrue(
-                app.navigationBars["Inkmic Settings"].firstMatch.waitForExistence(timeout: 10),
-                "settings button did not open the settings sheet"
-            )
-            attachScreenshot(named: "07-settings-button")
-        } else {
-            // Offline screen has no gear by design; record that state.
-            attachScreenshot(named: "07-settings-button-absent")
-            XCTAssertTrue(offlineRetry.exists, "settings button missing without offline screen")
-        }
+        XCTAssertFalse(app.buttons["inkmic.settingsButton"].exists,
+                       "floating gear must not exist; settings is in the tab pill")
+        attachScreenshot(named: "07-no-floating-gear")
     }
 
     func testWebSettingsTheme() throws {
