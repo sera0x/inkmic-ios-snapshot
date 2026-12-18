@@ -58,8 +58,9 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: model.bannerMessage)
-        // Status bar follows the web theme once the page reports one.
-        .preferredColorScheme(model.pageIsDark.map { $0 ? ColorScheme.dark : ColorScheme.light })
+        // Explicit Light/Black locks the scheme; System (auto) leaves
+        // it nil so the phone's dark mode reaches the web view.
+        .preferredColorScheme(model.preferredScheme)
         .sheet(isPresented: $model.showSettings) {
             SettingsView()
                 .environmentObject(model)

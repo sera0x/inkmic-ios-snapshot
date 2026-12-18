@@ -25,7 +25,23 @@ final class WebViewModel: NSObject, ObservableObject {
     /// status-bar style. nil only on the very first launch.
     @Published var pageIsDark: Bool? = UserDefaults.standard.object(
         forKey: "inkmic.lastThemeDark") as? Bool
+    /// Web appearance choice: "auto" (System), "light" or "dark".
+    /// Persisted so cold start does not lock the scheme wrongly.
+    @Published var pageThemeMode: String =
+        UserDefaults.standard.string(forKey: "inkmic.themeMode") ?? "auto"
     @Published var showSettings = AppConfig.shouldShowSettingsOnLaunch
+
+    /// nil in System mode: the app must follow the phone. Locking
+    /// preferredColorScheme to the last reported (light) theme made
+    /// WKWebView report prefers-color-scheme: light forever, so a
+    /// dark-mode phone with System selected showed light (build 6 fix).
+    var preferredScheme: ColorScheme? {
+        switch pageThemeMode {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+    }
 
     weak var webView: WKWebView?
 
@@ -76,7 +92,11 @@ final class WebViewModel: NSObject, ObservableObject {
         return dark ? .black : .white
     }
 
-    func applyTheme(background: UIColor, isDark: Bool) {
+    func applyTheme(background: UIColor, isDark: Bool, mode: String = "auto") {
+        if ["auto", "light", "dark"].contains(mode), mode != pageThemeMode {
+            pageThemeMode = mode
+            UserDefaults.standard.set(mode, forKey: "inkmic.themeMode")
+        }
         pageBackground = Color(uiColor: background)
         pageIsDark = isDark
         // Persist for cold-start background/status bar (theme-color is

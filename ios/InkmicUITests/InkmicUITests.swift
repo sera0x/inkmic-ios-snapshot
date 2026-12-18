@@ -302,7 +302,7 @@ final class InkmicUITests: XCTestCase {
     /// background URLSession and Settings must show it downloading/done.
     func testBackgroundDownload() throws {
         app.launchArguments += ["-inkmic-test-downloads"]
-        launch(startPath: "/settings")
+        launch(startPath: "/downloads")
         _ = waitForContent(timeout: 60)
         let seeded = waitForText("Background Test", timeout: 60)
         attachScreenshot(named: "09-bg-download-queued")

@@ -182,12 +182,16 @@ struct WebView: UIViewRepresentable {
               var payload = {
                 themeColor: meta ? (meta.getAttribute('content') || '') : '',
                 backgroundColor: bodyBg || '',
-                dark: window.matchMedia('(prefers-color-scheme: dark)').matches
+                dark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+                mode: (function() {
+                  try { return localStorage.getItem('inkstack:theme') || 'auto'; }
+                  catch (e) { return 'auto'; }
+                })()
               };
               // The MutationObserver below fires on any class/style change
               // in the SPA; only post when the theme actually changed, or
               // native gets a message (and a UserDefaults write) per mutation.
-              var key = payload.themeColor + '|' + payload.backgroundColor + '|' + payload.dark;
+              var key = payload.themeColor + '|' + payload.backgroundColor + '|' + payload.dark + '|' + payload.mode;
               if (key === lastSent) return;
               lastSent = key;
               window.webkit.messageHandlers.inkmicTheme.postMessage(payload);
@@ -532,15 +536,16 @@ struct WebView: UIViewRepresentable {
             let themeColor = body["themeColor"] as? String ?? ""
             let background = body["backgroundColor"] as? String ?? ""
             let prefersDark = body["dark"] as? Bool ?? false
+        let mode = body["mode"] as? String ?? "auto"
             // Prefer an explicit theme-color; fall back to the body colour.
             guard let color = Self.parseCSSColor(themeColor) ?? Self.parseCSSColor(background) else {
-                model.applyTheme(background: prefersDark ? .black : .white, isDark: prefersDark)
+                model.applyTheme(background: prefersDark ? .black : .white, isDark: prefersDark, mode: mode)
                 return
             }
             var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
             color.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
             let luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-            model.applyTheme(background: color, isDark: luminance < 0.5)
+            model.applyTheme(background: color, isDark: luminance < 0.5, mode: mode)
             model.webView?.backgroundColor = color
             model.webView?.scrollView.backgroundColor = color
         }
