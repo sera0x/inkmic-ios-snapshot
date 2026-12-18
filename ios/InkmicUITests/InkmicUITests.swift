@@ -296,4 +296,32 @@ final class InkmicUITests: XCTestCase {
             XCTFail("web settings: Black mode option not tappable")
         }
     }
+
+    /// Build 6: native background downloads. Launch arg seeds one queued
+    /// native record; the web queue hands its pages to the shell's
+    /// background URLSession and Settings must show it downloading/done.
+    func testBackgroundDownload() throws {
+        app.launchArguments += ["-inkmic-test-downloads"]
+        launch(startPath: "/settings")
+        _ = waitForContent(timeout: 60)
+        let seeded = waitForText("Background Test", timeout: 60)
+        attachScreenshot(named: "09-bg-download-queued")
+        XCTAssertTrue(seeded, "bg download: seeded record never showed in Settings")
+        // 6 small pages from the live server: should finish, but accept
+        // an in-progress state on a slow runner — either proves the
+        // native session is driving progress into the web list.
+        var progressed = false
+        let deadline = Date().addingTimeInterval(90)
+        while Date() < deadline {
+            if waitForText("Downloaded", timeout: 5) { progressed = true; break }
+            if waitForText("Downloading", timeout: 5) { progressed = true; break }
+            app.swipeUp()
+            settle(1)
+        }
+        settle(2)
+        attachScreenshot(named: "09-bg-download-progress")
+        XCTAssertTrue(progressed, "bg download: no downloading/downloaded state in Settings")
+        XCTAssertFalse(app.buttons["inkmic.settingsButton"].exists,
+                       "bg download: floating shell gear must not exist")
+    }
 }

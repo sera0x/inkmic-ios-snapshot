@@ -42,8 +42,12 @@ struct WebView: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "Inkmic/1.0"
 
+        // Downloaded pages served from the app container (offline reader).
+        configuration.setURLSchemeHandler(DownloadSchemeHandler(),
+                                          forURLScheme: DownloadManager.scheme)
         let contentController = WKUserContentController()
         contentController.add(context.coordinator, name: "inkmicTheme")
+        contentController.add(context.coordinator, name: "inkmicDownloads")
         // Document-start: the native shell owns the splash (SplashView,
         // first frame). Tell the web layer before any page script runs
         // so its splash never replays after load; onboarding still runs.
@@ -51,6 +55,12 @@ struct WebView: UIViewRepresentable {
             WKUserScript(source: Self.nativeSplashScript,
                          injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
+        if ProcessInfo.processInfo.arguments.contains("-inkmic-test-downloads") {
+            contentController.addUserScript(
+                WKUserScript(source: Self.testDownloadSeedScript,
+                             injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            )
+        }
         for script in Self.injectedScripts {
             contentController.addUserScript(
                 WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
@@ -97,6 +107,9 @@ struct WebView: UIViewRepresentable {
         // the KVO observations) instead of leaking the coordinator.
         webView.configuration.userContentController
             .removeScriptMessageHandler(forName: "inkmicTheme")
+        webView.configuration.userContentController
+            .removeScriptMessageHandler(forName: "inkmicDownloads")
+        DownloadManager.shared.onEvent = nil
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.uiDelegate = nil
@@ -108,6 +121,37 @@ struct WebView: UIViewRepresentable {
     private static let nativeSplashScript = """
     window.__inkmicNativeSplash = true;
     try { sessionStorage.setItem('inkmic:splash:v1', '1'); } catch (e) {}
+    """
+
+    /// Simulator proof only (-inkmic-test-downloads): seed one queued
+    /// native download record (real server icon pages) so the bridge,
+    /// background session and Settings list run end to end.
+    private static let testDownloadSeedScript = """
+    (function() {
+      try {
+        var key = 'inkstack:downloads:v1';
+        var saved = JSON.parse(localStorage.getItem(key) || '{}');
+        var records = Array.isArray(saved.records) ? saved.records : [];
+        if (!records.some(function(r) { return r.id === 'testdl|series|ch1'; })) {
+          var pages = [];
+          for (var i = 0; i < 6; i++) {
+            pages.push(location.origin + '/icons/splash-1290x2796.png?testdl=' + i);
+          }
+          records.push({
+            id: 'testdl|series|ch1', source: 'testdl', seriesId: 'series',
+            title: 'Background Test', cover: '', sourceName: 'Test',
+            chapterId: 'ch1', chapterTitle: 'Chapter 1', chapterNumber: 1,
+            nsfw: false, status: 'queued', native: true, pages: pages,
+            donePages: pages.map(function() { return false; }),
+            pageBytes: pages.map(function() { return 0; }),
+            bytes: 0, error: '', queuedAt: Date.now(), attemptedAt: 0,
+            downloadedAt: 0, updatedAt: Date.now()
+          });
+          localStorage.setItem(key, JSON.stringify({ records: records }));
+        }
+        if (!location.hash) location.hash = '#/settings';
+      } catch (e) {}
+    })();
     """
 
     private static let injectedScripts: [String] = [
@@ -202,6 +246,15 @@ struct WebView: UIViewRepresentable {
         }
 
         func attach(to webView: WKWebView) {
+            DownloadManager.shared.onEvent = { [weak self] payload in
+                guard let self, let webView = self.model.webView,
+                      let data = try? JSONSerialization.data(withJSONObject: payload),
+                      let json = String(data: data, encoding: .utf8) else { return }
+                webView.evaluateJavaScript(
+                    "window.__inkmicNativeDownloadEvent && " +
+                    "window.__inkmicNativeDownloadEvent(\(json))",
+                    completionHandler: nil)
+            }
             // Capture the (Sendable) values synchronously; capturing the
             // WKWebView itself in the Task is a concurrency error under
             // Swift 6 checking and can read a newer value than the change.
@@ -465,6 +518,11 @@ struct WebView: UIViewRepresentable {
             switch message.name {
             case "inkmicTheme":
                 handleTheme(body)
+            case "inkmicDownloads":
+                DownloadManager.shared.handle(
+                    action: body["action"] as? String ?? "",
+                    id: body["id"] as? String ?? "",
+                    urls: body["urls"] as? [String] ?? [])
             default:
                 break
             }
